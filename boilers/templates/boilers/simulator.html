@@ -1,0 +1,84 @@
+{% extends "boilers/base.html" %}
+{% block title %}Fuel simulator - Carbon Setu{% endblock %}
+{% block page_title %}Fuel simulator{% endblock %}
+{% block content %}
+<div class="g2">
+  <div class="card">
+    <h2>Pick a biofuel</h2>
+    <div class="fuels" id="fuel-buttons">
+      {% for f in fuels %}
+        <button type="button" class="fuelt {% if f.code == default_fuel.code %}on{% endif %}" data-code="{{ f.code }}">{{ f.name }}</button>
+      {% endfor %}
+    </div>
+    <label style="display:block;font-weight:500">Share of energy from biofuel: <b id="pv">20%</b>
+      <input type="range" id="pct" min="0" max="100" value="20">
+    </label>
+    <p class="mute" style="margin:10px 0 0">Boiler's assumed co-firing limit: {{ max_cofiring|floatformat:0 }}%. Numbers use this boiler's fuel mix, capacity and efficiency.</p>
+    <div id="warnings"></div>
+    <form method="post" action="{% url 'save_scenario' boiler.tag %}" id="save-form" style="margin-top:14px">
+      {% csrf_token %}
+      <input type="hidden" name="fuel" id="save-fuel">
+      <input type="hidden" name="pct" id="save-pct">
+      <button class="btn" type="submit">Save this scenario &amp; see schemes</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Result per month</h2>
+    <div class="res">
+      <div><small>Fuel cost</small><b id="r-cost">-</b></div>
+      <div><small>Cost change</small><b id="r-dc">-</b></div>
+      <div><small>Fossil CO2</small><b id="r-co2">-</b></div>
+      <div><small>Fossil CO2 change</small><b id="r-dco" class="up">-</b></div>
+      <div><small>Efficiency</small><b id="r-eff">-</b></div>
+      <div><small>Total stack CO2</small><b id="r-stack">-</b></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Fuel mix this scenario</h2>
+  <div class="wrap"><table id="mix-table">
+    <tr><th>Fuel</th><th>Share</th><th>Quantity</th><th>Cost</th><th>CO2</th></tr>
+  </table></div>
+</div>
+
+<script>
+const BOILER_TAG = "{{ boiler.tag }}";
+const state = {fuel: "{{ default_fuel.code }}", pct: 20};
+const $ = id => document.getElementById(id);
+
+function fmtRs(n){ return (n<0?"-":"") + "Rs " + Math.round(Math.abs(n)).toLocaleString("en-IN"); }
+
+async function refresh(){
+  const url = `/api/simulate/${BOILER_TAG}/?fuel=${encodeURIComponent(state.fuel)}&pct=${state.pct}`;
+  const res = await fetch(url, {headers: {"X-Requested-With": "XMLHttpRequest"}});
+  if(!res.ok) return;
+  const d = await res.json();
+  $("r-cost").textContent = fmtRs(d.scenario.cost);
+  $("r-dc").textContent = (d.delta.cost<=0?"-":"+") + fmtRs(Math.abs(d.delta.cost));
+  $("r-dc").className = d.delta.cost<=0 ? "up" : "wn";
+  $("r-co2").textContent = Math.round(d.scenario.fossil_co2_t) + " t";
+  $("r-dco").textContent = "-" + d.delta.fossil_reduction_pct.toFixed(0) + "%";
+  $("r-eff").textContent = d.scenario.efficiency_pct.toFixed(1) + "%";
+  $("r-stack").textContent = Math.round(d.scenario.stack_co2_t) + " t";
+
+  const tbl = $("mix-table");
+  tbl.innerHTML = "<tr><th>Fuel</th><th>Share</th><th>Quantity</th><th>Cost</th><th>CO2</th></tr>" +
+    d.scenario.lines.map(l => `<tr><td>${l.name}</td><td>${l.share_pct.toFixed(0)}%</td><td>${l.qty_label}</td>` +
+      `<td>${fmtRs(l.cost)}</td><td>${Math.round(l.co2_t)} t (${l.carbon_class})</td></tr>`).join("");
+
+  $("warnings").innerHTML = d.warnings.map(w =>
+    `<div class="notice ${w.level==='warn'?'':'info'}">${w.text}</div>`).join("");
+
+  $("save-fuel").value = state.fuel; $("save-pct").value = state.pct;
+}
+
+document.querySelectorAll(".fuelt").forEach(btn => btn.onclick = () => {
+  document.querySelectorAll(".fuelt").forEach(b => b.classList.remove("on"));
+  btn.classList.add("on"); state.fuel = btn.dataset.code; refresh();
+});
+$("pct").oninput = e => { state.pct = +e.target.value; $("pv").textContent = state.pct + "%"; refresh(); };
+refresh();
+</script>
+{% endblock %}

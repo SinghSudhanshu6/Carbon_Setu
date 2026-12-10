@@ -1,0 +1,54 @@
+{% extends "boilers/base.html" %}
+{% block title %}Schemes - Carbon Setu{% endblock %}
+{% block page_title %}Schemes{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Your reduction and the schemes it may unlock</h2>
+  <div class="fuels" id="fuel-buttons">
+    {% for f in fuels %}
+      <button type="button" class="fuelt {% if f.code == initial_fuel %}on{% endif %}" data-code="{{ f.code }}">{{ f.name }}</button>
+    {% endfor %}
+  </div>
+  <label style="display:block;font-weight:500">Biofuel share: <b id="pv">{{ initial_pct|floatformat:0 }}%</b>
+    <input type="range" id="pct" min="0" max="100" value="{{ initial_pct|floatformat:0 }}">
+  </label>
+  <p class="big" id="red" style="margin:10px 0 0">-</p>
+  <p class="mute">fossil CO2 reduction vs. this boiler's current fuel mix</p>
+</div>
+
+<div class="gs" id="scheme-cards"></div>
+<p class="mute" style="margin-top:14px">Illustrative thresholds used only to sort scenarios by likely fit. Several
+schemes in the reference PDF define no universal minimum reduction — those show "verify current rules" instead of a
+percentage. Confirm each scheme's actual eligibility and apply only on its official site.</p>
+
+<script>
+const BOILER_TAG = "{{ boiler.tag }}";
+const state = {fuel: "{{ initial_fuel }}", pct: {{ initial_pct|floatformat:0 }}};
+const $ = id => document.getElementById(id);
+const STATUS_LABEL = {ok:"Likely eligible", near:"Close", verify:"Verify current rules", no:"Not likely yet", na:"Not applicable"};
+
+async function refresh(){
+  const url = `/api/simulate/${BOILER_TAG}/?fuel=${encodeURIComponent(state.fuel)}&pct=${state.pct}`;
+  const res = await fetch(url);
+  if(!res.ok) return;
+  const d = await res.json();
+  $("red").textContent = d.delta.fossil_reduction_pct.toFixed(0) + "%";
+  $("scheme-cards").innerHTML = d.schemes.map(s => {
+    const cls = s.status === "ok" ? "ok" : s.status === "near" ? "near" : s.status === "verify" ? "verify" : "";
+    const thr = s.min_pct != null ? `Illustrative threshold: ${s.min_pct}%` : "No universal threshold";
+    const action = s.status === "ok"
+      ? `<a class="btn" href="${s.url}" target="_blank" rel="noopener">Apply on official site</a>`
+      : `<span class="btn alt" style="opacity:.6;pointer-events:none">${STATUS_LABEL[s.status]}</span>`;
+    return `<div class="card sc ${cls}"><h3 style="margin:0 0 4px">${s.name}</h3>
+      <span class="mute">${thr}</span><span class="tag ${s.status==='ok'?'':'b'}">${s.label}</span>${action}</div>`;
+  }).join("");
+}
+
+document.querySelectorAll(".fuelt").forEach(btn => btn.onclick = () => {
+  document.querySelectorAll(".fuelt").forEach(b => b.classList.remove("on"));
+  btn.classList.add("on"); state.fuel = btn.dataset.code; refresh();
+});
+$("pct").oninput = e => { state.pct = +e.target.value; $("pv").textContent = state.pct + "%"; refresh(); };
+refresh();
+</script>
+{% endblock %}

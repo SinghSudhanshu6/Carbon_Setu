@@ -1,0 +1,45 @@
+{% extends "boilers/base.html" %}
+{% block title %}Upload data - Carbon Setu{% endblock %}
+{% block page_title %}Upload data{% endblock %}
+{% block content %}
+<div class="g2">
+  <div class="card">
+    <div class="drop">
+      <p style="margin:0 0 12px"><b>Upload a CSV or Excel export from {{ boiler.tag }}</b></p>
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.file }}
+        <p class="mute" style="margin:8px 0">{{ form.file.help_text }}</p>
+        <button class="btn" type="submit">Upload &amp; analyze</button>
+      </form>
+      {% if form.file.errors %}<div class="notice">{{ form.file.errors|striptags }}</div>{% endif %}
+    </div>
+    <h2>Check the columns</h2>
+    <div class="wrap"><table>
+      <tr><th>Your column (any of these names)</th><th>Meaning</th><th>Sample</th></tr>
+      <tr><td>timestamp / time / datetime</td><td>Reading time</td><td>2026-09-01 08:00</td></tr>
+      <tr><td>steam_tph / steam_flow_tph</td><td>Steam output (t/h)</td><td>18.4</td></tr>
+      <tr><td>steam_pressure_bar</td><td>Steam pressure (bar g)</td><td>18.1</td></tr>
+      <tr><td>steam_temp_c</td><td>Steam temperature (C)</td><td>205</td></tr>
+      <tr><td>flue_temp_c / stack_temp_c</td><td>Flue/stack temperature (C)</td><td>178</td></tr>
+      <tr><td>o2_pct</td><td>Oxygen in flue gas (%)</td><td>4.8</td></tr>
+      <tr><td>fuel_flow / coal_kg_h / fuel_nm3_h</td><td>Fuel feed rate</td><td>1520</td></tr>
+      <tr><td>vibration_mms</td><td>Fan/pump vibration (mm/s)</td><td>2.6</td></tr>
+    </table></div>
+  </div>
+  <div class="card">
+    <h2>Recent uploads for {{ boiler.tag }}</h2>
+    {% if recent %}
+      <ul class="list">
+        {% for b in recent %}
+          <li><span>{{ b.file_name }}<br><span class="mute">{{ b.row_count }} rows - {{ b.created_at|date:"d M Y H:i" }}</span></span>
+            <span class="tag {% if b.status == 'analyzed' %}{% elif b.status == 'failed' %}crit{% else %}b{% endif %}">{{ b.get_status_display }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="mute">No uploads yet. Until then, the dashboard uses the boiler's dataset profile assumptions.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

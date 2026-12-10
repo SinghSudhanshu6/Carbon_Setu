@@ -1,0 +1,67 @@
+{% extends "boilers/base.html" %}
+{% block title %}Overview - Carbon Setu{% endblock %}
+{% block page_title %}Overview{% endblock %}
+{% block content %}
+<div class="g2">
+  <div class="card">
+    <h2>{{ boiler.company.display_name }} - {{ boiler.name }}</h2>
+    <p class="mute">{{ boiler.configuration }} - {{ boiler.capacity_tph }} TPH - {{ boiler.get_firing_display }}</p>
+    <div class="res">
+      <div><small>Fuel cost / month</small><b>Rs {{ base.cost|floatformat:0 }}</b></div>
+      <div><small>Fossil CO2 / month</small><b>{{ base.fossil_co2_t|floatformat:0 }} t</b></div>
+      <div><small>Boiler efficiency</small><b>{{ base.efficiency_pct|floatformat:1 }}%</b></div>
+      <div><small>Steam this month</small><b>{{ baseline.monthly_steam_t|floatformat:0 }} t</b></div>
+    </div>
+    <p class="mute" style="margin-top:10px">
+      {% if baseline.source == "measured" %}Based on your uploaded sensor data.{% else %}Based on the boiler's
+      dataset profile (no measured data uploaded yet — <a href="{% url 'upload' %}">upload a file</a>).{% endif %}
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>What a fuel switch could do</h2>
+    {% if top %}
+      <p class="big" style="margin:0">{{ top.delta.fossil_reduction_pct|floatformat:0 }}%<span class="mute" style="font-size:14px"> less fossil CO2</span></p>
+      <p style="margin:6px 0 4px">
+        {% if top.delta.cost <= 0 %}<span class="up">Saves about Rs {{ top_cost_abs|floatformat:0 }} a month</span>
+        {% else %}<span class="wn">Costs about Rs {{ top_cost_abs|floatformat:0 }} more a month</span>{% endif %}
+      </p>
+      <p class="mute">{{ advice_text }}</p>
+      {% if top.needs_retrofit %}<span class="tag e">Needs a retrofit</span>{% else %}<span class="tag">Drop-in, no retrofit</span>{% endif %}
+      <p style="margin-top:14px"><a class="btn" href="{% url 'simulator' %}">Open the fuel simulator</a></p>
+    {% else %}
+      <p class="mute">No biofuel option clears the boiler's co-firing limit yet. Open the simulator to explore options manually.</p>
+      <a class="btn" href="{% url 'simulator' %}">Open the fuel simulator</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="g2">
+  <div class="card">
+    <h2>Efficiency, last 12 weeks</h2>
+    {% if chart_points %}
+      <svg viewBox="0 0 600 200" width="100%" role="img" aria-label="Weekly efficiency">
+        <polyline fill="none" stroke="#16855F" stroke-width="3" stroke-linejoin="round" points="{{ chart_points }}"/>
+      </svg>
+      <p class="mute" style="margin:6px 0 0">Weekly average efficiency computed from uploaded/simulated readings (blank weeks = no data).</p>
+    {% else %}
+      <p class="mute">No sensor history yet. Run the seed command or upload data to see this chart.</p>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h2>Advice for this boiler</h2>
+    {% if open_alerts %}
+      <ul class="list">
+        {% for a in open_alerts %}
+          <li><span>{{ a.title }}</span>
+            <span class="tag {% if a.severity == 'critical' %}crit{% elif a.severity == 'warning' %}e{% else %}b{% endif %}">{{ a.get_category_display }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+      <p style="margin-top:10px"><a class="btn alt" href="{% url 'maintenance' %}">See all advice</a></p>
+    {% else %}
+      <p class="mute">No open advice right now.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

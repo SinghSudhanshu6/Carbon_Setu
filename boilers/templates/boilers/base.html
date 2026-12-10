@@ -1,0 +1,54 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Carbon Setu{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Unbounded:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="{% static 'css/carbon_setu.css' %}">
+</head>
+<body class="{% if not user.is_authenticated %}guest{% endif %}">
+<canvas id="scene" aria-hidden="true"></canvas>
+{% if user.is_authenticated %}
+<div class="app">
+<nav>
+  <div class="brand">Carbon Setu</div>
+  <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}on{% endif %}">Overview</a>
+  <a href="{% url 'upload' %}" class="{% if request.resolver_match.url_name == 'upload' %}on{% endif %}">Upload data</a>
+  <a href="{% url 'simulator' %}" class="{% if request.resolver_match.url_name == 'simulator' %}on{% endif %}">Fuel simulator</a>
+  <a href="{% url 'maintenance' %}" class="{% if request.resolver_match.url_name == 'maintenance' %}on{% endif %}">Maintenance</a>
+  <a href="{% url 'report_list' %}" class="{% if request.resolver_match.url_name == 'report_list' %}on{% endif %}">Carbon report</a>
+  <a href="{% url 'schemes' %}" class="{% if request.resolver_match.url_name == 'schemes' %}on{% endif %}">Schemes</a>
+  <a href="{% url 'admin:index' %}" style="margin-top:18px">Admin</a>
+  <form action="{% url 'logout' %}" method="post" style="margin-top:4px">{% csrf_token %}
+    <a href="#" onclick="this.closest('form').submit();return false">Log out</a>
+  </form>
+</nav>
+<main>
+<div class="top">
+  <h1>{% block page_title %}Overview{% endblock %}</h1>
+  {% if nav_boilers %}
+  <select aria-label="Select boiler" onchange="location.href=this.value">
+    {% for b in nav_boilers %}
+      <option value="{% url 'select_boiler' b.tag %}?next={{ request.path }}" {% if active_boiler.tag == b.tag %}selected{% endif %}>
+        {{ b.company.display_name }} - {{ b.name }}
+      </option>
+    {% endfor %}
+  </select>
+  {% endif %}
+</div>
+{% if messages %}
+<ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>
+{% endif %}
+{% block content %}{% endblock %}
+</main>
+</div>
+{% else %}
+<main>{% block guest_content %}{% endblock %}</main>
+{% endif %}
+<script src="{% static 'js/vendor/three.min.js' %}"></script>
+<script src="{% static 'js/boiler_scene.js' %}"></script>
+</body>
+</html>

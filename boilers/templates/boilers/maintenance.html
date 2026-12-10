@@ -1,0 +1,59 @@
+{% extends "boilers/base.html" %}
+{% block title %}Maintenance - Carbon Setu{% endblock %}
+{% block page_title %}Maintenance{% endblock %}
+{% block content %}
+<div class="g2">
+  <div class="card">
+    <h2>Suggested maintenance for {{ boiler.tag }}</h2>
+    {% if alerts %}
+      <ul class="list">
+        {% for a in alerts %}
+          <li>
+            <span><b>{{ a.title }}</b><br><span class="mute">{{ a.detail }}</span>
+              {% if a.suggested_date %}<br><span class="mute">Suggested by {{ a.suggested_date }}</span>{% endif %}
+            </span>
+            <span style="display:flex;gap:6px;align-items:center">
+              <span class="tag {% if a.severity == 'critical' %}crit{% elif a.severity == 'warning' %}e{% else %}b{% endif %}">{{ a.get_severity_display }}</span>
+              {% if a.is_approved %}
+                <span class="tag">Approved</span>
+              {% else %}
+                <form method="post" style="display:inline">{% csrf_token %}
+                  <input type="hidden" name="alert_id" value="{{ a.id }}">
+                  <button class="btn alt" type="submit" name="action" value="approve">Approve</button>
+                </form>
+                <form method="post" style="display:inline">{% csrf_token %}
+                  <input type="hidden" name="alert_id" value="{{ a.id }}">
+                  <button class="btn alt" type="submit" name="action" value="dismiss">Dismiss</button>
+                </form>
+              {% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="mute">No open advice for this boiler.</p>
+    {% endif %}
+    <form method="post" style="margin-top:14px">{% csrf_token %}
+      <button class="btn alt" type="submit" name="action" value="refresh">Re-check sensor data</button>
+    </form>
+    <p class="mute" style="margin-top:8px">Nothing changes on the boiler until an engineer approves it here.</p>
+  </div>
+
+  <div class="card">
+    <h2>Boiler health</h2>
+    <p class="big" style="margin:0">{{ health }}<span class="mute" style="font-size:14px"> out of 100</span></p>
+    <p class="mute">Illustrative score: starts at 100, reduced by open advice and by how often the anomaly-detection
+    model flags recent readings as unusual.</p>
+
+    <h2 style="margin-top:18px">Send alerts by</h2>
+    <form method="post" action="{% url 'alert_preferences_save' %}">
+      {% csrf_token %}
+      <div class="checkbox-row">{{ prefs_form.whatsapp_on }} <label for="id_whatsapp_on">WhatsApp</label></div>
+      <div class="checkbox-row">{{ prefs_form.email_on }} <label for="id_email_on">Email</label></div>
+      <div class="checkbox-row">{{ prefs_form.sms_on }} <label for="id_sms_on">SMS</label></div>
+      <div class="form-row"><label>Phone number</label>{{ prefs_form.phone_number }}</div>
+      <button class="btn alt" type="submit">Save preferences</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
